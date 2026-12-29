@@ -20,6 +20,7 @@ interface Values {
 export class StringScanner {
   /** @ignore */ private source:    string
   /** @ignore */ private match!:    string
+  /** @ignore */ private matchStart!: number
   /** @ignore */ private captures!: RegExpMatchArray
   /** @ignore */ private head!:     number
   /** @ignore */ private last!:     number
@@ -97,7 +98,7 @@ export class StringScanner {
    * @category Scanning and Skipping
    */
   skip(regexp: RegExp) {
-    if (this.scan(regexp)) {
+    if (this.scan(regexp) !== undefined) {
       return this.match.length
     }
   }
@@ -111,7 +112,7 @@ export class StringScanner {
    * @category Scanning and Skipping
    */
   skipUntil(regexp: RegExp) {
-    if (this.scanUntil(regexp)) {
+    if (this.scanUntil(regexp) !== undefined) {
       return this.head - this.last
     }
   }
@@ -224,8 +225,8 @@ export class StringScanner {
    * @category Accessing Match Data
    */
   getPreMatch() {
-    if (this.match) {
-      return this.source.slice(0, this.head - this.match.length)
+    if (this.match !== undefined) {
+      return this.source.slice(0, this.matchStart)
     }
   }
 
@@ -246,8 +247,8 @@ export class StringScanner {
    * @category Accessing Match Data
    */
   getPostMatch() {
-    if (this.match)
-      return this.source.slice(this.head)
+    if (this.match !== undefined)
+      return this.source.slice(this.matchStart + this.match.length)
   }
 
   /**
@@ -302,7 +303,7 @@ export class StringScanner {
    * @category Modifying Scanner State
    */
   unscan() {
-    if (this.match)
+    if (this.match !== undefined)
       return this.setState([], { head: this.last, last: 0 })
     throw "nothing to unscan"
   }
@@ -314,6 +315,13 @@ export class StringScanner {
     *  @internal
     */
   private setState(matches: RegExpMatchArray, values?: Values): string {
+    // The regexp ran on the remainder, before any movement of the head.
+    if (matches.index !== undefined) {
+      this.matchStart = this.head + matches.index
+      if (!values)
+        this.last = this.head
+    }
+
     if (values) {
       if ("head" in values)
         this.head = values.head
